@@ -104,12 +104,15 @@ def edit(table: str, ident: int, body: Edit):
     allowed = {"diaries": {"body"}, "tasks": {"day", "done", "title"}}
     if table not in allowed or not fields or not fields.keys() <= allowed[table]:
         raise HTTPException(422, "无效的记录字段")
+    assignments = [f"{key}=?" for key in fields]
+    values = list(fields.values())
     if "day" in fields:
-        fields["slot"] = ""
+        assignments.append("slot=CASE WHEN day=? THEN slot ELSE '' END")
+        values.append(fields["day"])
     with database() as db:
         changed = db.execute(
-            f"UPDATE {table} SET " + ",".join(f"{k}=?" for k in fields) + " WHERE id=?",
-            [*fields.values(), ident],
+            f"UPDATE {table} SET " + ",".join(assignments) + " WHERE id=?",
+            [*values, ident],
         )
         if not changed.rowcount:
             raise HTTPException(404, "找不到记录")

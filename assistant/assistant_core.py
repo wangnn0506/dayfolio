@@ -150,21 +150,36 @@ def schedule(items):
     )
 
 
+def duration_minutes(text):
+    match = re.search(r"(\d+|[零一二两三四五六七八九十百千]+)\s*(?:个)?(小时|分钟)", text)
+    if not match:
+        return None
+    number, unit = match.groups()
+    if number.isdigit():
+        amount = int(number)
+    else:
+        amount = digit = 0
+        for char in number.replace("两", "二"):
+            if char in "十百千":
+                amount += (digit or 1) * {"十": 10, "百": 100, "千": 1000}[char]
+                digit = 0
+            else:
+                digit = "零一二三四五六七八九".index(char)
+        amount += digit
+    return amount * (60 if unit == "小时" else 1)
+
+
 def offline_plan(text, day):
-    window = re.search(r"(\d+|[一两二三四五六七八九])\s*(小时|分钟)", text)
     tasks = re.search(
         r"(?:[，,。]\s*(?:需要|要)|(?:任务是|任务[：:]))(.+?)(?:[，,。](?:先|帮|请)|$)",
         text,
     )
-    if not window or not tasks or re.search("本周|这周|下周|截止|前完成", text):
+    total = duration_minutes(text[:tasks.start()]) if tasks else None
+    if not total or not tasks or re.search("本周|这周|下周|截止|前完成", text):
         return say(
             "请给出当天可用的时长和任务，例如「明天下午有两小时，要改简历、复习 SQL，先帮我排一下」。多日或多截止日期排程需要配置 DeepSeek。"
         )
     names = [s.strip() for s in re.split(r"[、，,]|以及|和", tasks[1]) if s.strip()]
-    n = window[1]
-    total = (
-        int(n) if n.isdigit() else "零一二三四五六七八九".index(n.replace("两", "二"))
-    ) * (60 if window[2] == "小时" else 1)
     clock = re.search(r"(\d{1,2}):(\d\d)", text)
     start = (
         int(clock[1]) * 60 + int(clock[2])
@@ -174,12 +189,9 @@ def offline_plan(text, day):
     end = min(start + total, 1440)
     items = []
     for name in names:
-        duration = re.search(r"(\d+)\s*(分钟|小时)", name)
-        cost = (
-            int(duration[1]) * (60 if duration[2] == "小时" else 1)
-            if duration
-            else max(30, total // len(names))
-        )
+        cost = duration_minutes(name)
+        if cost is None:
+            cost = max(30, total // len(names))
         delayed = start + cost > end
         fmt = lambda t: f"{t//60:02}:{t%60:02}"
         slot = f"需要 {cost} 分钟" if delayed else f"{fmt(start)}–{fmt(start+cost)}"
@@ -332,23 +344,32 @@ def update_task(text, day):
     m = re.match(r"(完成|延期|推迟|修改)(?:任务)?[：:\s]*(.+)", text)
     if not m:
         return say("请写明任务名和变更，例如「完成任务：交周报」。")
-    parts = re.split(r"改为|改成|延期到|推迟到|至|到", m[2], maxsplit=1)
-    title = parts[0].strip()
-    changes = {"done": 1} if m[1] == "完成" else {}
-    if m[1] == "修改" and len(parts) == 2:
+    operation, raw = m.groups()
+    title = raw.strip()
+    if operation == "完成":
+        changes = {"done": 1}
+    elif operation == "修改":
+        parts = re.split(r"改为|改成", raw, maxsplit=1)
+        if len(parts) != 2 or not parts[1].strip():
+            return say("请写明原任务名和新名称，例如「修改任务：交周报改为提交周报终稿」。")
+        title = parts[0].strip()
         changes = {"title": parts[1].strip()}
-    if m[1] in ("延期", "推迟") and len(parts) == 2:
-        if not re.search(
-            r"今天|明天|后天|(?:周|星期)[一二三四五六日天]|\d{4}-\d\d-\d\d",
-            parts[1],
-        ):
-            return say(
-                "请给出新的具体日期，例如「延期任务：" + title + "到下周五」。"
-            )
-        changes = {"day": str(resolve_day(parts[1], day)), "slot": ""}
-    if not changes:
-        return say("请写明任务名和变更，例如「延期任务：交周报到明天」。")
-    matches = [r for r in records()["tasks"] if title in r["title"]]
+    else:
+        # Use the last delimiter so titles like 到店取货 stay intact.
+        move = re.fullmatch(r"(.*)(?:至|到)([^至到]+)", raw)
+        if not move or not re.search(DATE_WORD, move[2]):
+            return say("请给出新的具体日期，例如「延期任务：交周报到下周五」。")
+        title = move[1].strip()
+        changes = {"day": str(resolve_day(move[2], day)), "slot": ""}
+    if not title:
+        return say("请写明要变更的任务名。")
+    tasks = records()["tasks"]
+    matches = [row for row in tasks if title in row["title"]]
+    if not matches and operation in ("延期", "推迟"):
+        # Also accept “交周报延期到下周五”.
+        short_title = re.sub(r"(?:延期|推迟)$", "", title).strip()
+        if short_title and short_title != title:
+            matches = [row for row in tasks if short_title in row["title"]]
     if len(matches) == 1:
         return say("", write=("update", matches[0]["id"], changes))
     if matches:

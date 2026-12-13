@@ -94,6 +94,38 @@ class AssistantTests(unittest.TestCase):
         self.chat("记下来")
         self.assertEqual(len(self.rows()["tasks"]), 1)
 
+    def test_task_names_containing_command_delimiters(self):
+        self.chat("添加任务：交周报")
+        self.assertIn("没有找到", self.chat("完成任务：到店取货"))
+        self.chat("添加任务：到店取货")
+        self.chat("修改任务：到店取货改为到店取件")
+        self.chat("延期任务：到店取件到2027-03-08")
+        self.chat("完成任务：到店取件")
+        tasks = {row["title"]: row for row in self.rows()["tasks"]}
+        self.assertFalse(tasks["交周报"]["done"])
+        self.assertTrue(tasks["到店取件"]["done"])
+        self.assertEqual(tasks["到店取件"]["day"], "2027-03-08")
+        self.assertIn("任务名", self.chat("延期任务：到明天"))
+
+    def test_plan_uses_explicit_chinese_durations(self):
+        plan = self.chat("明天下午有一小时，要复习 SQL 两小时、练字四十五分钟，先帮我排一下")
+        self.assertIn("需推迟 · 需要 120 分钟", plan)
+        self.assertIn("14:00–14:45", plan)
+        self.chat("按这个安排保存")
+        self.assertEqual([row["title"] for row in self.rows()["tasks"]], ["练字四十五分钟"])
+
+    def test_patch_preserves_slot_until_day_changes(self):
+        self.chat("明天下午有两小时，要改简历，先帮我排一下")
+        self.chat("按这个安排保存")
+        task, = self.rows()["tasks"]
+        url = f"/api/records/tasks/{task['id']}"
+        self.assertTrue(task["slot"])
+        self.client.patch(url, json={"title": "改简历终稿", "day": task["day"]}).raise_for_status()
+        self.assertEqual(self.rows()["tasks"][0]["slot"], task["slot"])
+        new_day = "2035-01-01" if task["day"] != "2035-01-01" else "2035-01-02"
+        self.client.patch(url, json={"day": new_day}).raise_for_status()
+        self.assertEqual(self.rows()["tasks"][0]["slot"], "")
+
     def test_diary_independence_and_retry(self):
         text = "记日记：今天第一次把自己的项目讲清楚了"
         rid = str(uuid4())

@@ -234,10 +234,15 @@ function resetResults() { historyLimit = 50; renderHistory(); }
 $("query").oninput = resetResults;
 $("kind").onchange = resetResults;
 
+function editedRecordChanged() {
+  const {kind, id, key, original} = edit;
+  return id && JSON.stringify(days[key]?.[kind].find(item => item.id === id)) !== original;
+}
+
 $("form").onsubmit=async e=>{
   e.preventDefault();const {kind,id,key}=edit;const name=$("name").value.trim(),body=$("body").value.trim();
   const required=kind==="notes"?$("body"):$("name");if(!required.value.trim()){required.setCustomValidity("请输入内容");required.reportValidity();required.setCustomValidity("");return}
-  if(id && JSON.stringify(days[key]?.[kind].find(x=>x.id===id))!==edit.original){
+  if(editedRecordChanged()){
     $("name").setCustomValidity("原记录已更新，请重新打开后编辑");$("name").reportValidity();$("name").setCustomValidity("");return;
   }
   if(await persist(d=>{
@@ -251,7 +256,17 @@ $("form").onsubmit=async e=>{
   }))$("editor").close();
 };
 $("remove").onclick=()=>$("confirm").showModal();$("keep").onclick=()=>$("confirm").close();
-$("destroy").onclick=async()=>{const {kind,id,key}=edit;if(await persist(d=>{d[key][kind]=d[key][kind].filter(x=>x.id!==id)})){$("confirm").close();$("editor").close()}};
+$("destroy").onclick = async () => {
+  const {kind, id, key} = edit;
+  const deleted = !editedRecordChanged() && await persist(draft => {
+    draft[key][kind] = draft[key][kind].filter(item => item.id !== id);
+  });
+  if (deleted || editedRecordChanged()) {
+    $("confirm").close();
+    $("editor").close();
+    if (!deleted) $("status").textContent = "原记录已更新，请重新打开后核对";
+  }
+};
 $("cancel").onclick=()=>$("editor").close();
 for(const btn of document.querySelectorAll("[data-view]"))btn.onclick=()=>{view=btn.dataset.view;render();closeDrawer()};
 for(const btn of document.querySelectorAll("[data-add]"))btn.onclick=()=>openEditor(btn.dataset.add);
