@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob:; script-src 'self'; style-src 'self'; connect-src 'self'"><title>日笺 · Dayfolio</title><link rel="stylesheet" href="style.css"><script defer src="wallpaper.js"></script><script defer src="app.js"></script><script defer src="quotes.js"></script><script defer src="weekly.js"></script><script defer src="pomodoro.js"></script><script defer src="companion-layout.js"></script><script defer src="companion.js"></script><script defer src="assistant.js"></script></head>
+<body>
+<div class="landscape" aria-hidden="true"><img id="photoBackdrop" alt="" hidden></div>
+<div id="sidebarShade" hidden></div>
+<aside class="frosted" id="sidebar" aria-label="手账侧栏">
+  <div class="brand"><button id="journalHome" type="button" aria-label="返回首页"><i aria-hidden="true"></i><strong>日笺</strong></button><button type="button" id="hideSidebar" class="sidebar-toggle" aria-controls="sidebar" aria-expanded="true" aria-label="收起侧栏" title="收起侧栏"><span aria-hidden="true"></span></button></div>
+  <nav aria-label="手账栏目">
+    <button id="todoToggle" aria-expanded="true" aria-controls="todoList"><i aria-hidden="true">☑</i>Todo<span class="chevron" aria-hidden="true">⌄</span></button>
+    <section id="todoList" aria-label="全部待办">
+      <div id="tasks"></div>
+      <button type="button" data-add="tasks" aria-label="添加待办">＋ 添加待办</button>
+    </section>
+    <button data-view="notes"><i aria-hidden="true">✎</i>思考随笔</button>
+    <button data-view="history"><i aria-hidden="true">◷</i>记录回顾 <small id="reportBadge" hidden>新周报</small></button>
+
+  </nav>
+  <section class="calendar"><header><strong id="month"></strong><div><button id="prev" aria-label="上个月">‹</button><button id="next" aria-label="下个月">›</button></div></header><div class="week"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div><div class="days" id="calendar"></div><button id="today">回到今天</button></section>
+  <section id="pomodoro" aria-labelledby="pomodoroTitle">
+    <header><h2 id="pomodoroTitle">番茄钟</h2><span id="timerPhase"></span></header>
+    <div class="timer-face"><span id="timerDigits" role="timer" aria-label="剩余时间">25:00</span><button type="button" id="timerAction">开始专注</button></div>
+    <div class="timer-foot"><span id="timerNotice" role="status"></span><button type="button" id="timerReset" hidden>重置</button></div>
+  </section>
+  <div class="sidebar-footer">
+    <div class="companion-tools">
+    <label class="companion-setting"><span>显示智能伙伴</span><input id="companionToggle" type="checkbox" role="switch" aria-controls="companion" checked></label>
+    <label class="companion-size"><span>大小</span><input type="range" id="companionSize" aria-label="伙伴大小" min="75" max="175" step="5" value="100"></label>
+    </div>
+    <button type="button" class="return-pet" id="companionHome" hidden>伙伴归位</button>
+<div class="appearance"><button type="button" id="choosePhoto"><i aria-hidden="true">◩</i> 更换背景</button><button type="button" id="resetPhoto" hidden>恢复默认</button><input type="file" id="photoFile" accept="image/jpeg,image/png,image/webp" hidden></div>
+<p id="photoStatus" role="status"></p>
+  </div>
+</aside>
+<main>
+<div class="page-top">
+<button type="button" id="showSidebar" class="sidebar-toggle" aria-controls="sidebar" aria-expanded="false" aria-label="展开侧栏" title="展开侧栏" hidden><span aria-hidden="true"></span></button>
+<button id="timerShortcut" type="button" hidden></button>
+<button id="openReport" type="button" hidden>查看新周报</button>
+</div>
+<header class="heading frosted" id="dayHeading">
+  <span id="weekday"></span>
+  <h1 id="date"></h1>
+  <figure class="daily-quote"><blockquote id="quoteText"></blockquote><figcaption><a id="quoteSource" target="_blank" rel="noopener noreferrer"></a></figcaption></figure>
+</header>
+<p id="status" role="status"></p>
+<section id="history" class="frosted reading-panel" hidden>
+  <h1>记录回顾</h1>
+  <section class="weekly" aria-labelledby="weeklyTitle">
+    <h2 id="weeklyTitle">每周总结</h2>
+    <div class="week-controls"><button type="button" id="prevWeek" aria-label="上一周">‹</button><span id="weekRange"></span><button type="button" id="nextWeek" aria-label="下一周">›</button><button type="button" id="generateWeek" class="save">生成周总结</button></div>
+    <p id="weekResult" role="status"></p><div id="weekSources"></div>
+  </section>
+  <div class="filters"><input type="search" id="query" aria-label="搜索全部记录" placeholder="搜索标题、正文或 #标签"><select id="kind" aria-label="记录类型"><option value="">全部类型</option><option value="tasks">待办事项</option><option value="notes">思考随笔</option></select></div>
+  <div id="tags" aria-label="按标签筛选"></div><p id="matches" role="status"></p><div id="timeline"></div>
+</section>
+<section class="panel frosted reading-panel" data-panel="notes" hidden>
+  <header><h2>思考随笔</h2><button data-add="notes" aria-label="写随笔">＋ 写随笔</button></header>
+  <div id="notes"></div>
+</section>
+<div class="conversation-end">
+  <div id="aiThread" aria-label="当前回复"></div>
+  <button id="regen" type="button" hidden>重新生成</button>
+  <p id="aiStatus" role="status"></p>
+  <button type="button" id="companion" aria-label="切换 DeepSeek 伙伴动作" title="点击换动作，拖动或按方向键移动，Home 键归位" hidden><span aria-hidden="true"></span></button>
+</div>
+<form id="capture" class="capture frosted">
+  <label for="thought" class="sr-only">输入消息</label>
+  <textarea id="thought" rows="1" maxlength="15960" placeholder="输入消息…"></textarea>
+  <button id="captureSave" type="submit" aria-label="发送" title="发送" disabled><span aria-hidden="true"></span></button>
+</form>
+</main>
+<dialog id="editor"><form id="form"><header><h2 id="formTitle"></h2><button type="button" id="cancel" aria-label="关闭">×</button></header>
+<label><span id="titleLabel"></span><input id="name" maxlength="180"></label><label id="taskDateLabel" hidden>计划日期<input id="taskDate" type="date"></label><label id="detailLabel"><span id="bodyLabel"></span><textarea id="body" rows="6"></textarea></label><footer><button type="button" id="remove">删除</button><button class="save" type="submit">保存</button></footer></form></dialog>
+<dialog id="confirm"><h2>删除这条记录？</h2><p>删除后无法恢复。</p><footer><button id="keep">保留</button><button class="save" id="destroy">删除</button></footer></dialog>
+</body></html>
